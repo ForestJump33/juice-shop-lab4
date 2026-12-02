@@ -6,9 +6,10 @@
 import path from 'node:path'
 import { type Request, type Response, type NextFunction } from 'express'
 
-import * as security from '../lib/insecurity'
 import { challenges } from '../data/datacache'
 import * as challengeUtils from '../lib/challengeUtils'
+
+const FTP_ROOT = path.resolve('ftp')
 
 export function servePublicFiles () {
   return ({ params, query }: Request, res: Response, next: NextFunction) => {
@@ -24,12 +25,20 @@ export function servePublicFiles () {
 
   function verify (file: string, res: Response, next: NextFunction) {
     if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
-      file = security.cutOffPoisonNullByte(file)
+      if (file.includes('\0') || file.includes('%00')) {
+        res.status(400)
+        return next(new Error('Invalid file name'))
+      }
+      const safeName = path.basename(file)
+      if (safeName !== file) {
+        res.status(403)
+        return next(new Error('File names cannot contain path separators'))
+      }
 
       challengeUtils.solveIf(challenges.directoryListingChallenge, () => { return file.toLowerCase() === 'acquisitions.md' })
       verifySuccessfulPoisonNullByteExploit(file)
 
-      res.sendFile(path.resolve('ftp/', file))
+      res.sendFile(safeName, { root: FTP_ROOT, dotfiles: 'deny' })
     } else {
       res.status(403)
       next(new Error('Only .md and .pdf files are allowed!'))
