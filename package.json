@@ -219,6 +219,7 @@
     "crypto-js": "4.2.0",
     "sanitize-html": {
       "lodash": "4.18.1"
-    }
+    },
+    "ws": "8.23.1"
   }
 }
